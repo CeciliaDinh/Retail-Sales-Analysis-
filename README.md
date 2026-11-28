@@ -1,133 +1,259 @@
-# Retail Profit Optimization & Customer Segmentation Analysis
+# Case Study: Where Discounting Erodes Profit in a US Retail Business (2014–2017)
 
-> A 4-year transactional data analysis project identifying profitability leaks and delivering actionable strategies through machine learning.
+> 💡 **Headline finding.** Order lines discounted above 20% are 13.9% of lines and 15.8% of sales, but lose **$135.4K**, which wipes out 32% of the profit earned everywhere else. Discounts did not buy larger baskets, and the loss is concentrated in specific states and sub-categories.
 
----
+## Project at a glance
 
-## Executive Summary
-
-Despite maintaining steady revenue, the store suffers from a stagnant profit margin of **~12%**. This project traces the root cause to flawed discount strategies (vouchers >20% produce net losses) and policy abuse by bulk-purchasing customers. The solution combines discount restructuring, product bundling, and K-Means + PCA customer segmentation to deliver a clear roadmap for ROI optimization.
-
----
-
-## Dataset Overview
-
-The dataset contains **4 years of retail transaction records** across 21 fields covering orders, customers, products, and financials.
-
-| Field | Description |
+| Item | Value |
 |---|---|
-| `Row ID` | Unique row identifier |
-| `Order ID` | Unique order identifier |
-| `Order Date` / `Ship Date` | Transaction and fulfillment dates |
-| `Ship Mode` | Shipping method (First Class, Second Class, etc.) |
-| `Customer ID` / `Customer Name` | Customer identifiers |
-| `Segment` | Customer segment: Consumer, Corporate, Home Office |
-| `Country`, `City`, `State`, `Postal Code`, `Region` | Geographic fields |
-| `Product ID` / `Product Name` | Product identifiers |
-| `Category` / `Sub-Category` | Product hierarchy |
-| `Sales` | Revenue per line item |
-| `Quantity` | Units ordered |
-| `Discount` | Discount rate applied (0–1) |
-| `Profit` | Net profit per line item |
+| Data | Retail order lines, Jan 2014 – Dec 2017 (CSV) |
+| Size | 9,994 order lines · 5,009 orders · 793 customers · 49 states |
+| Sales / Profit | $2.30M / $286.4K |
+| Overall profit margin | 12.5% (Σ Profit ÷ Σ Sales) |
+| Tools | Python, pandas, Matplotlib, scikit-learn, SciPy |
 
-**Sample record:**
-```
-Row 1 | CA-2016-152156 | 11/8/2016 | Consumer | Henderson, Kentucky | Furniture > Bookcases
-Bush Somerset Collection Bookcase | Sales: $261.96 | Qty: 2 | Discount: 0% | Profit: $41.91
-```
+**Key questions**
+1. Where does the business make and lose profit?
+2. Do discounts pay for themselves, and above which level do they stop doing so?
+3. Which customers generate the sales, and how reliable is the segmentation?
+4. What is a defensible first action?
 
----
+**Metric definitions used on this page**
 
-## Business Context
-
-Three product categories — **Furniture, Office Supplies, Technology** — sold to three customer segments:
-
-- **Consumer (B2C):** Core revenue driver. Average tenure of **1,434 days**. Revenue ~4× higher than other segments.
-- **Corporate (B2B):** Scalable grower. Average tenure ~1,000 days. Specializes in high-functionality tools.
-- **Home Office:** Moderate buyer. High-end conferencing equipment priority.
-
-### The Profitability Paradox
-
-Discounts correlate **positively** with quantity sold but **negatively** with both revenue and profit. Loss-making orders cluster heavily around:
-- Discounts **> 20%**
-- Bulk purchases above the **75th percentile** in quantity
+| Metric | Definition |
+|---|---|
+| Profit margin | Σ Profit ÷ Σ Sales (weighted). The earlier notebook averaged row-level ratios (12.03%); the weighted figure is 12.47%. |
+| Discount tier | None (0%) · Low (≤10%) · Medium (>10% to 20%) · High (>20%) |
+| Deep-discount line | An order line with Discount > 20% |
+| Recency / Frequency / Monetary | Days since last order (to 30 Dec 2017) / distinct orders / Σ Sales, per Consumer customer |
+| Silhouette score | Cluster separation, from −1 to 1; below 0.25 means no substantial structure |
 
 ---
 
-## Project Objectives
+## 1. Overview: scale and profit pools
 
-1. **Optimize Revenue** — Identify high-margin products not dependent on heavy discounting
-2. **Optimize Voucher ROI** — Evaluate true cost-effectiveness; eliminate loss-generating discount tiers
-3. **Segment Customers by Behavior** — Use K-Means + PCA to identify 9 behavioral personas beyond default demographics
+### Sales grew 51% since 2014, but margin did not follow
 
----
+Growth is only valuable if it converts to profit, so the first check is the annual trend.
 
-## Key Findings
+[CHART 01 — INSERT PNG HERE: `chart_01_annual_sales_profit_margin.png`]
 
-### Discount Impact Analysis
+**Key findings**
+- Sales rose from $484.2K (2014) to $733.2K (2017); profit rose from $49.5K to $93.4K.
+- Margin jumped from 10.2% to 13.1% in 2015, peaked at 13.4% in 2016, then slipped to 12.7% in 2017.
 
-| Discount Tier | Avg. Profit Margin | Notes |
-|---|---|---|
-| No discount | **+34.02%** | Best margin; many products need no promotion |
-| Low (<10%) | +15.58% | Positive margin, limited volume impact |
-| Medium (10–20%) | **+17.48%** | Sweet spot — best revenue + margin balance |
-| High (>20%) | **–78.45%** | Severe losses; break-even requires 4,458+ units |
+**Interpretation**
 
-### High-Margin Flagship Products
+Growth came mainly from more volume, not better economics. Deep-discount lines were a steady ~14% of lines every year, but their losses grew from −$28.0K (2014) to −$47.6K (2017). Margin on all other lines stayed between 20% and 23% in every year.
 
-| Product | Revenue | Profit Margin |
-|---|---|---|
-| Canon imageCLASS 2200 | $123K | ~38% |
-| Fellowes PB500 Electric Punch | $50K | ~44% |
-| HP LaserJet 3310 | $37K | ~33% |
-| GBC / Ibico / Ativa Binding Tools | Varies | 32–49% |
+**Business implications**
 
-### Category Strategy
+More sales will not fix profitability on their own. The next sections isolate where the margin leaks.
 
-- **Furniture (21.3% margin):** Avoid all high discounts. Focus on B2B relationships and bundling.
-- **Office Supplies (29.5% margin):** Highest margin category — do not discount deeply. B2C customers abusing B2B vouchers (up to 80%) cause significant losses.
-- **Technology (~28.9% margin):** Use 5–10% discounts only for reactivation. Prefer value-added services over price cuts.
+*Caption: Chart 01 — Annual Sales, Profit and Margin, 2014–2017*
 
----
+### Three sub-categories lose money, led by Tables
 
-## Machine Learning: 9 Customer Behavioral Clusters
+[CHART 02 — INSERT PNG HERE: `chart_02_profit_by_subcategory.png`]
 
-Using **K-Means Clustering + PCA** on RFM (Recency, Frequency, Monetary) combined with geographic and category data:
+**Key findings**
+- Tables (−$17.7K), Bookcases (−$3.5K) and Supplies (−$1.2K) lose a combined $22.4K.
+- Copiers ($55.6K), Phones ($44.5K) and Accessories ($41.9K) are the top three profit pools.
 
-| Cluster | Name | Key Behavior | Action |
-|---|---|---|---|
-| 0 | Premium Deal Hunters | Buy only with ~80% discounts; negative profit | Flash sales only; switch to loyalty point redemption |
-| 1 | Loyal Office Veterans | Long-tenure East region; high monetary, low recency | "We Miss You" reactivation + VIP perks |
-| 2 | South Savvy Shoppers | Accept low/no discounts; high profit, good recency | Tailored recommendations + referral bonuses |
-| 3 | West Furniture Fans | Mid-range discounts; good frequency/profit | Seasonal campaigns + free installation |
-| 4 | Stable West Office Buyers | Prefer <20% discounts; moderate profit | Bulk order reminders + business dashboards |
-| 5 | Premium Central Buyers | Zero discount sensitivity; high profit | VIP loyalty tiers + concierge support |
-| 6 | Tech Bargain Spikers | Only buy Tech with ~70% discounts; high loss | Tighten discount limits; shift to accessory bundles |
-| 7 | Frequent Losers | High R&F but low monetary; 60% discounts on Furniture | Restrict deep discounts; limit flash sales per account |
-| 8 | Golden Newcomers | High recency; zero discounts; Office Supplies + Tech | Welcome Kit + loyalty program enrollment |
+**Interpretation**
+
+Two of the three losers are discount problems rather than product problems. Tables lose $30.7K on deep-discount lines (55% of its lines) and earn +$13.0K on the rest; Bookcases lose $11.1K on deep-discount lines and earn +$7.6K elsewhere. Supplies is different: it has no deep-discount lines and still loses $1.2K, which points to pricing or cost.
+
+**Business implications**
+
+Fix Tables and Bookcases through discount rules; investigate Supplies separately through unit price and cost.
+
+*Caption: Chart 02 — Net Profit by Sub-Category*
 
 ---
 
-## Recommendations
+## 2. Discount diagnosis
 
-1. **Eliminate discounts >20%** except for dead-stock clearance
-2. **Shift acquisition strategy** to medium discounts (10–20%) as the standard
-3. **Implement bundle campaigns** — e.g., Printer + Chair for Consumer segment; bulk B2B packages for Corporate
-4. **Transition from price-slashing to value-added loyalty** — free installation, subscriptions for consumables, VIP tiers
-5. **Audit bulk purchase policy** to prevent B2C customers from accessing B2B vouchers
-6. **Replicate March 2014 Home Office spike** — investigate what internal campaign drove the $26K outlier
+### Margins turn negative once discounts exceed 20%
+
+[CHART 03 — INSERT PNG HERE: `chart_03_margin_by_discount_level.png`]
+
+**Key findings**
+- Margin falls from 29.5% (no discount) to 11.8% at 20%, then to −10.0% at 30% and −180.0% at 80%.
+- 96.8% of lines discounted above 20% have negative profit.
+- Hatched bars (32%, 45%) have fewer than 30 lines and are indicative only.
+
+**Interpretation**
+
+The break-even point sits between 20% and 30%. The 20% level is the most common discount in the data (3,657 lines) and still earns a positive 11.8% margin, so the problem is not discounting as such but discounting beyond that level.
+
+**Business implications**
+
+A 20% ceiling is a natural first policy threshold, to be validated by Chart 10.
+
+*Caption: Chart 03 — Profit Margin by Discount Level*
+
+### Deep-discount lines erase 32% of the profit earned elsewhere
+
+[CHART 04 — INSERT PNG HERE: `chart_04_profit_bridge_by_discount_tier.png`]
+
+**Key findings**
+- No-discount, Low and Medium tiers earn +$321.0K, +$9.0K and +$91.8K ($421.8K combined).
+- High-discount lines lose −$135.4K, leaving total profit of $286.4K.
+
+**Interpretation**
+
+Chart 3 shows the rate; this chart shows the money. A tier representing 15.8% of sales removes about a third of the profit generated by the other 84.2%.
+
+**Business implications**
+
+The size of the prize justifies priority over smaller levers.
+
+*Caption: Chart 04 — Profit Bridge by Discount Tier*
+
+### The damage is not limited to one category
+
+[CHART 05 — INSERT PNG HERE: `chart_05_margin_heatmap_category_discount.png`]
+
+**Key findings**
+- Above 20%, margin is −27.9% for Furniture, −119.3% for Office Supplies and −26.4% for Technology.
+- Furniture loses the most dollars (−$54.5K); Office Supplies has the steepest rate (−$47.1K on only $39.5K of sales).
+- Low-tier cells for Office Supplies (n=16) and Technology (n=2) are too small to read.
+
+**Interpretation**
+
+Margin and dollar views rank the categories differently, so a rule that targets only one category would miss part of the loss.
+
+**Business implications**
+
+Apply the ceiling across all categories; use Furniture for the largest dollar recovery and Office Supplies for the highest-severity cases.
+
+*Caption: Chart 05 — Profit Margin by Category and Discount Tier*
+
+### Deeper discounts do not buy bigger baskets
+
+[CHART 06 — INSERT PNG HERE: `chart_06_units_by_discount_tier.png`]
+
+**Key findings**
+- Mean units per line: 3.81 (none), 3.97 (low), 3.74 (medium), 3.86 (high). The overall mean is 3.79.
+- Spearman correlation between discount and quantity is −0.001 (p = 0.93).
+
+**Interpretation**
+
+There is no sign that deeper discounts increase units per line. This corrects the earlier notebook, which read a volume effect into the correlation matrix. This chart measures units per line, not the number of orders or customers won.
+
+**Business implications**
+
+Volume lift is not a valid justification for deep discounts in this data. A test measuring incremental orders would settle the question.
+
+*Caption: Chart 06 — Units per Order Line by Discount Tier*
 
 ---
 
-## Tech Stack
+## 3. Where deep discounting happens
 
-- **Language:** Python
-- **Libraries:** pandas, scikit-learn (K-Means, PCA), matplotlib, seaborn
-- **Methods:** RFM Analysis, K-Means Clustering, PCA, Pearson Correlation, Cohort Analysis
+### States that lean on deep discounts earn far lower margins
+
+[CHART 07 — INSERT PNG HERE: `chart_07_state_margin_vs_deep_discount_share.png`]
+
+**Key findings**
+- Across 49 states, the share of sales on deep-discount lines correlates with state margin at r = −0.82 (Spearman −0.61).
+- 30 states have no sales above 20% discount; 19 do.
+- Texas (53.8% of sales on deep-discount lines, margin −15.1%), Pennsylvania (62.8%, −13.4%), Illinois (46.8%, −15.7%) and Ohio (63.2%, −21.7%) are the clearest cases.
+
+**Interpretation**
+
+Deep discounting follows geography far more than it follows individual products: the states split into a large group with none and a smaller group with a lot. This is an association; product mix and customer mix also differ by state.
+
+**Business implications**
+
+Audit the discount rules and approval paths for the high-reliance states first. Check whether the pattern reflects regional promotions or sales-team practice.
+
+*Caption: Chart 07 — State Profit Margin vs Share of Sales on Deep-Discount Lines*
 
 ---
 
-## Author
+## 4. Customers: who generates the sales
 
-**Dinh Thi Thanh Hang**  
-Retail Analytics | Customer Segmentation | Profitability Optimization
+### 62% of Consumer customers generate 84% of Consumer sales
+
+The earlier notebook clustered order lines. This analysis clusters customers (409 Consumer customers) on log-scaled Recency, Frequency and Monetary values.
+
+[CHART 08 — INSERT PNG HERE: `chart_08_consumer_rfm_segments.png`]
+
+**Key findings**
+- Active core: 255 customers (62%), $980.4K of sales (84%), median 42 days since last order and 7 orders.
+- Lapsing buyers: 154 customers (38%), $181.0K of sales (16%), median 197 days since last order and 4 orders.
+
+**Interpretation**
+
+The base splits mainly by purchase frequency and recency, with little overlap in the median profile. Reference date is the last order in the data (30 Dec 2017), so "lapsing" means inactive relative to the dataset's end.
+
+**Business implications**
+
+Protect the active core before spending on acquisition, and test a win-back offer on the lapsing group using non-price incentives, given Charts 3–6.
+
+*Caption: Chart 08 — Consumer Customer Segments (log-RFM k-means, k = 2)*
+
+### The segmentation is useful but not sharply separated
+
+[CHART 09 — INSERT PNG HERE: `chart_09_silhouette_before_after.png`]
+
+**Key findings**
+- The original pipeline (reproduced) peaks at a silhouette of 0.23 (k = 9).
+- The corrected pipeline peaks at 0.35 (k = 2) and falls to 0.26 at k = 3 and about 0.23–0.25 beyond.
+
+**Interpretation**
+
+The gain comes from changing the unit to customers, using only RFM features and applying `log1p` before scaling. A score of 0.35 is below the 0.50 rule of thumb, so segment edges are fuzzy and should guide prioritisation rather than serve as hard classes. Extra clusters add little separation.
+
+**Business implications**
+
+Use the two-segment view for planning; do not build five-segment campaigns on this evidence.
+
+*Caption: Chart 09 — Clustering Quality, Notebook Pipeline vs Corrected Pipeline*
+
+---
+
+## 5. Business implications
+
+### Capping discounts at 20% adds at least $135.4K, even if every affected sale is lost
+
+[CHART 10 — INSERT PNG HERE: `chart_10_discount_cap_scenario.png`]
+
+**Key findings**
+- Actual profit: $286.4K.
+- If a 20% cap makes no affected line sell: $421.8K (+$135.4K).
+- If half still sell: $463.7K (+$177.3K). If all still sell (upper bound): $505.6K (+$219.2K).
+
+**Interpretation**
+
+The 0% case is the most conservative: it removes the 1,393 loss-heavy lines entirely and still raises profit, because those lines currently lose money. The 100% case assumes customers buy at 20% off what they bought at up to 80% off, so treat it as a ceiling. The 0% case gives up $362.8K of sales (15.8%), so profit rises while revenue falls.
+
+**Business implications**
+
+Recommended sequence: (1) pilot the 20% ceiling in the high-reliance states from Chart 7; (2) review Tables and Bookcases pricing; (3) investigate Supplies cost; (4) track order count and customer retention alongside margin.
+
+*Caption: Chart 10 — Discount-Cap Scenario, Total Profit under Different Volume Retention*
+
+**Metrics to track**
+
+| Role | Metric |
+|---|---|
+| Primary | Weighted profit margin (Σ Profit ÷ Σ Sales) |
+| Guardrail | Order count and active customers; sales on lines above 20% discount (15.8% today) |
+| Diagnostic | Margin by state and sub-category |
+
+---
+
+## Limitations
+
+- **Scenario, not a forecast.** Chart 10 holds unit costs constant, assumes list price equals Sales ÷ (1 − Discount) (consistent for about 98% of products), and has no elasticity model.
+- **Association only.** Charts 3, 5 and 7 do not isolate the effect of discount from product, state or customer mix.
+- **Small cells.** Hatched or faded cells have fewer than 30 lines.
+- **Segmentation scope.** Chart 8 covers Consumer customers only; Corporate and Home Office were not segmented. Silhouette is moderate.
+- **Data grain.** The file has one row per order line, so "orders" in the source notebook were often line counts.
+
+## Appendix: reproducibility
+
+All charts are produced by `visualization_code.ipynb` (setup cell plus one cell per chart) from the original `sale_data.csv`. Charts 8–9 use `random_state=42`.
